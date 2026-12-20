@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-localSpend'">
+<style>
+body{max-width:1250px;margin:24px auto;padding:0 22px;font:14px/1.6 var(--vscode-font-family);font-variant-numeric:tabular-nums}header,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}h1{font-size:22px;margin-right:auto}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:15px 0}article{border:1px solid var(--vscode-panel-border);padding:14px;border-radius:9px;background:var(--vscode-editor-inactiveSelectionBackground)}strong{display:block;font-size:23px}small,footer{color:var(--vscode-descriptionForeground)}button,input,select{background:var(--vscode-input-background);color:var(--vscode-foreground);padding:7px;border:1px solid var(--vscode-panel-border);border-radius:5px}button,select{cursor:pointer}button:hover,#save{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:8px;border-bottom:1px solid var(--vscode-panel-border)}td:first-child,th:first-child{text-align:left;max-width:330px;text-overflow:ellipsis;overflow:hidden}tr:hover{background:var(--vscode-list-hoverBackground)}.scroll{overflow:auto;max-height:53vh}th{position:sticky;top:0;background:var(--vscode-editor-background)}#warn{color:var(--vscode-editorWarning-foreground)}footer{margin-top:22px}progress{width:100%;accent-color:#24ae94}
+</style>
+<header><h1>API Spend <small> / CNY estimate</small></h1><button id="reload">Refresh</button><button id="settings">Budgets &amp; rates</button><button id="save">Export Excel</button></header>
+<small id="stamp">Indexing local usage…</small><section id="summary"></section><div id="warn"></div>
+<nav><select id="period"><option value="">All history</option><option value="10">Today</option><option value="7">This month</option></select><select id="kind"><option value="">All clients</option><option>Claude</option><option>Qwen</option></select><select id="group"><option value="model">By model</option><option value="project">By project</option><option value="day">By date</option><option value="session">By session</option><option value="key">Per request</option></select><input id="search" placeholder="Filter by project, model, date, or session" aria-label="Filter"></nav>
+<p id="info"></p><div class="scroll"><table><thead><tr><th id="label"></th><th>Requests</th><th>Uncached input</th><th>Cached input</th><th>Output</th><th>Hit rate</th><th>Est. cost</th><th>Unpriced</th></tr></thead><tbody id="body"></tbody></table></div>
+<nav><button id="prev">Previous</button><small id="pager"></small><button id="next">Next</button></nav>
+<footer>Beijing time · Checks for new records about every 4 seconds · Today's DeepSeek amount is the larger of the local ledger estimate and the balance difference (it uses the local ledger while the balance lags, and other clients' usage shows up in the balance difference); other amounts sum priced requests with cache discounts. Latest session means the session of the most recent record for that client.<br>Estimated from DeepSeek's official peak and off-peak rates and Qwen AI Platform standard rates; history is recomputed with the built-in rate table. Does not include grants, promotions, or extra tool fees. Qwen cache creation is estimated as regular input when not listed separately. The platform bill is authoritative.<br>Hover the first column of a per-request row to see the rate and source. Excel exports only the filtered usage, project paths, and session IDs, without conversation text.</footer>
+<script nonce="localSpend">
+const api=acquireVsCodeApi(),$=id=>document.getElementById(id),money=n=>n==null?'Unpriced':'¥'+n.toFixed(5),sum=a=>a.reduce((n,x)=>n+(x.cost??0),0)
+let data,filtered=[],page=0
+function add(el,tag,text){const a=document.createElement(tag);a.textContent=text;el.append(a);return a}
+function render(){
+ if(!data)return
+ const {rows,day,daily,monthly,errors,actual}=data,root=$('summary')
+ root.replaceChildren()
+ function card(title,a,note,cap,override){
+ const el=add(root,'article',title),n=override!=null?override:sum(a);add(el,'strong',money(override!=null?n:(a.length&&a.every(x=>x.cost===null)?null:n)));add(el,'small',note)
+ if(cap>0){const b=add(el,'progress','');b.max=cap;b.value=n;add(el,'small','Budget ¥'+cap)}}
+ const todayRows=rows.filter(x=>x.time.startsWith(day)),actualTotal=actual&&actual.day===day&&actual.ds!=null?actual.ds+actual.qw:null,todayNote=actual&&actual.day===day?(actual.source==='local'?' · local ledger':actual.source==='balance'?' · balance':' · local + balance'):''
+ card('Today',todayRows,day+todayNote,daily,actualTotal)
+ card('This month',rows.filter(x=>x.time.startsWith(day.slice(0,7))),day.slice(0,7),monthly)
+ card('All time',rows,rows.length+' local records')
+ for(const k of ['Claude','Qwen']){
+ const r=rows.find(x=>x.kind===k)
+ if(r)card(k+' · Latest session',rows.filter(x=>x.kind===k&&x.session===r.session),'latest '+money(r.cost)+' · '+r.time.slice(5))}
+ $('stamp').textContent='Updated at '+new Date().toLocaleTimeString()+'  /  local logs'
+ const group=$('group').value,search=$('search').value.trim().toLowerCase(),kind=$('kind').value
+ filtered=rows.filter(x=>(!kind||x.kind===kind)&&x.time.startsWith(day.slice(0,+$('period').value))&&[x.model,x.project,x.time,x.session].some(t=>t.toLowerCase().includes(search)))
+ const map=new Map()
+ for(const x of filtered){
+ const key=group==='day'?x.time.slice(0,10):x[group]
+ if(!map.has(key))map.set(key,{name:group==='key'?x.time+' · '+x.model:key,n:0,i:0,h:0,o:0,c:0,u:0,tip:group==='key'?[x.kind,x.project,x.session,'CNY / M tokens (input, cached, output): '+x.rate].join(' · '):key})
+ const a=map.get(key);a.n++;a.i+=x.input;a.h+=x.hit;a.o+=x.output;a.c+=x.cost??0;a.u+=+(x.cost===null)
+ }
+ const list=[...map.values()],pages=Math.max(1,Math.ceil(list.length/80));page=Math.max(0,Math.min(pages-1,page))
+ const miss=filtered.filter(x=>x.cost===null).length
+ $('warn').textContent=(miss?miss+' requests have no rate and are excluded from totals.':'')+(errors?errors+' records or files failed to read.':'')
+ $('info').textContent=filtered.length+' requests · '+money(miss&&miss===filtered.length?null:sum(filtered))
+ $('label').textContent=$('group').selectedOptions[0].textContent
+ $('body').replaceChildren()
+ for(const a of list.slice(page*80,page*80+80)){const tr=add($('body'),'tr','');tr.title=a.tip
+ for(let v of [a.name,a.n,a.i,a.h,a.o,a.h+a.i?(100*a.h/(a.h+a.i)).toFixed(1)+'%':'—',money(a.u===a.n?null:a.c),a.u])add(tr,'td',v.toLocaleString())}
+ $('pager').textContent=(page+1)+' / '+pages
+}
+for(const id of ['period','kind','group','search'])$(id).oninput=()=>{page=0;render()}
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()}
+$('save').onclick=()=>api.postMessage({export:filtered.map(x=>x.key)})
+$('settings').onclick=()=>api.postMessage('settings');$('reload').onclick=()=>api.postMessage('refresh')
+window.addEventListener('message',e=>{if(e.data.failed){$('warn').textContent='Failed to read local data; the display may be stale';return}data=e.data;render()})
+api.postMessage('ready')
+</script></html>

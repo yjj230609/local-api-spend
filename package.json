@@ -1,0 +1,88 @@
+{
+  "name": "local-api-spend",
+  "displayName": "API Spend Monitor",
+  "description": "Estimate Claude and Qwen API spending in CNY from local usage logs.",
+  "version": "0.1.6",
+  "publisher": "local",
+  "license": "MIT",
+  "author": "yjj230609",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yjj230609/local-api-spend.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yjj230609/local-api-spend/issues"
+  },
+  "homepage": "https://github.com/yjj230609/local-api-spend#readme",
+  "scripts": {
+    "test": "node test.js",
+    "build": "node build.js"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "localSpend.open",
+        "title": "API Spend: Open Dashboard"
+      },
+      {
+        "command": "localSpend.refresh",
+        "title": "API Spend: Refresh"
+      }
+    ],
+    "configuration": {
+      "title": "API Spend Monitor",
+      "properties": {
+        "localSpend.dailyBudget": {
+          "type": "number",
+          "default": 0,
+          "description": "Daily budget in CNY. 0 disables the alert.",
+          "scope": "application",
+          "minimum": 0
+        },
+        "localSpend.monthlyBudget": {
+          "type": "number",
+          "default": 0,
+          "description": "Monthly budget in CNY. 0 disables the alert.",
+          "scope": "application",
+          "minimum": 0
+        },
+        "localSpend.prices": {
+          "type": "array",
+          "default": [],
+          "description": "Custom prices in CNY per million tokens. Each entry is [startDate, model, uncachedInput, cachedInput, output, peakDoubles], for example [\"2026-12-01\", \"qwen4-max\", 10, 0.5, 30, false].",
+          "scope": "application",
+          "items": {
+            "type": "array"
+          }
+        },
+        "localSpend.holidays": {
+          "type": "array",
+          "default": [
+            "2026-10-01",
+            "2026-10-02",
+            "2026-10-03",
+            "2026-10-04",
+            "2026-10-05",
+            "2026-10-06",
+            "2026-10-07"
+          ],
+          "description": "Dates (YYYY-MM-DD, Beijing time) without peak-hour pricing. Defaults to China's 2026 National Day holiday; add future holidays yourself.",
+          "scope": "application",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
