@@ -2,8 +2,9 @@
   "name": "local-api-spend",
   "displayName": "API Spend Monitor",
   "description": "Estimate Claude and Qwen API spending in CNY from local usage logs.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "publisher": "local",
+  "icon": "icon.png",
   "license": "MIT",
   "author": "yjj230609",
   "repository": {

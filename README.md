@@ -46,7 +46,7 @@ Requirements: VS Code `^1.100.0` and Node.js (for tests and packaging only).
 ```sh
 node test.js
 node build.js
-code --install-extension local-api-spend-0.1.6.vsix --force
+code --install-extension local-api-spend-0.1.7.vsix --force
 ```
 
 Reload the VS Code window after installing a new build.
